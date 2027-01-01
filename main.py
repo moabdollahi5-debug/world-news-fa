@@ -3,12 +3,28 @@ import os
 import json
 import html
 import hashlib
-import feedparser
 import requests
+import feedparser
+
+from html.parser import HTMLParser
 from deep_translator import GoogleTranslator
+
+
+# -------------------------------
+# Telegram settings
+# -------------------------------
 
 BOT_TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
 CHANNEL_ID = os.environ["TELEGRAM_CHAT_ID"]
+
+TELEGRAM_URL = (
+    f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
+)
+
+
+# -------------------------------
+# News sources
+# -------------------------------
 
 FEEDS = {
     "BBC": "https://feeds.bbci.co.uk/news/world/rss.xml",
@@ -17,35 +33,106 @@ FEEDS = {
     "UN News": "https://news.un.org/feed/subscribe/en/news/all/rss.xml",
 }
 
-STATE_FILE = "published.json"
 MAX_NEWS = 3
+STATE_FILE = "published.json"
 
-translator = GoogleTranslator(source="auto", target="fa")
 
+# -------------------------------
+# Translator
+# -------------------------------
+
+translator = GoogleTranslator(
+    source="auto",
+    target="fa"
+)
+
+
+# -------------------------------
+# HTML cleaner
+# -------------------------------
+
+class TextExtractor(HTMLParser):
+
+    def __init__(self):
+        super().__init__()
+        self.parts = []
+
+    def handle_data(self, data):
+        self.parts.append(data)
+
+
+def clean_html(text):
+
+    if not text:
+        return ""
+
+    parser = TextExtractor()
+
+    try:
+        parser.feed(text)
+        result = " ".join(parser.parts)
+    except Exception:
+        result = text
+
+    return " ".join(html.unescape(result).split())
+
+
+# -------------------------------
+# Published news history
+# -------------------------------
 
 def load_published():
+
     try:
-        with open(STATE_FILE, "r", encoding="utf-8") as f:
-            return set(json.load(f))
+        with open(STATE_FILE, "r", encoding="utf-8") as file:
+            return set(json.load(file))
+
     except (FileNotFoundError, json.JSONDecodeError):
         return set()
 
 
 def save_published(items):
-    with open(STATE_FILE, "w", encoding="utf-8") as f:
-        json.dump(list(items)[-500:], f, ensure_ascii=False)
 
+    with open(STATE_FILE, "w", encoding="utf-8") as file:
+        json.dump(
+            list(items)[-500:],
+            file,
+            ensure_ascii=False,
+            indent=2
+        )
+
+
+# -------------------------------
+# Translation
+# -------------------------------
 
 def translate(text):
+
     if not text:
         return ""
+
     try:
         return translator.translate(text[:4000])
-    except Exception:
+
+    except Exception as error:
+        print("TRANSLATION ERROR:", error)
         return text
 
 
+# -------------------------------
+# Telegram error
+# -------------------------------
+
+class TelegramAPIError(Exception):
+    pass
+
+
+# -------------------------------
+# Send news to Telegram
+# -------------------------------
+
 def send_news(title, summary, source, link):
+
     message = (
         f"🌍 <b>{html.escape(title)}</b>\n\n"
         f"{html.escape(summary)}\n\n"
@@ -54,10 +141,8 @@ def send_news(title, summary, source, link):
         f"🌐 <b>خبر جهان | @AkhbarJahanFA</b>"
     )
 
-    url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
-
     response = requests.post(
-        url,
+        TELEGRAM_URL,
         json={
             "chat_id": CHANNEL_ID,
             "text": message,
@@ -67,25 +152,53 @@ def send_news(title, summary, source, link):
         timeout=30
     )
 
-if not response.ok:
-    print("TELEGRAM ERROR DETAILS:")
-    print(response.status_code)
-    print(response.text)
-    response.raise_for_status()
+    if not response.ok:
 
+        print("\n========== TELEGRAM ERROR ==========")
+        print("HTTP STATUS:", response.status_code)
+        print("RESPONSE:", response.text)
+        print("====================================\n")
+
+        raise TelegramAPIError(
+            f"Telegram rejected the message: {response.status_code}"
+        )
+
+    result = response.json()
+
+    if not result.get("ok"):
+        raise TelegramAPIError(str(result))
+
+    print("SUCCESS: News published to Telegram.")
+
+
+# -------------------------------
+# Main automation
+# -------------------------------
 
 def main():
+
+    print("WORLD NEWS AUTOMATION STARTED")
+
     published = load_published()
     new_count = 0
 
     for source, feed_url in FEEDS.items():
+
         if new_count >= MAX_NEWS:
             break
 
+        print(f"\nChecking source: {source}")
+
         try:
+
             feed = feedparser.parse(feed_url)
 
+            if not feed.entries:
+                print("No news found.")
+                continue
+
             for entry in feed.entries:
+
                 if new_count >= MAX_NEWS:
                     break
 
@@ -103,16 +216,17 @@ def main():
                 if news_id in published:
                     continue
 
-                clean_summary = html.unescape(
-                    summary.replace("<br>", " ").replace("</p>", " ")
-                )
-                clean_summary = " ".join(clean_summary.split())
+                print("New article found:", title)
+
+                clean_summary = clean_html(summary)
 
                 translated_title = translate(title)
                 translated_summary = translate(clean_summary)
 
                 if not translated_summary:
-                    translated_summary = "برای مطالعه جزئیات، خبر اصلی را دنبال کنید."
+                    translated_summary = (
+                        "برای مطالعه جزئیات، خبر اصلی را دنبال کنید."
+                    )
 
                 send_news(
                     translated_title,
@@ -124,12 +238,24 @@ def main():
                 published.add(news_id)
                 new_count += 1
 
+        except TelegramAPIError:
+            print("STOPPING: Telegram sending failed.")
+            raise
+
         except Exception as error:
-            print(f"Error in {source}: {error}")
+            print(f"FEED ERROR ({source}):", error)
 
     save_published(published)
-    print(f"Published {new_count} news items.")
 
+    print("\n================================")
+    print("Published news:", new_count)
+    print("WORLD NEWS AUTOMATION FINISHED")
+    print("================================")
+
+
+# -------------------------------
+# Run
+# -------------------------------
 
 if __name__ == "__main__":
     main()
