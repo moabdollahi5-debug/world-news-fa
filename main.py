@@ -67,7 +67,7 @@ def send_news(title, summary, source, link):
         timeout=30
     )
 
-    if not response.ok:
+if not response.ok:
     print("TELEGRAM ERROR DETAILS:")
     print(response.status_code)
     print(response.text)
