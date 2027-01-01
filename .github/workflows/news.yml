@@ -1,41 +1,52 @@
 
-name: World News Automation
+name: World News FA - Smart Newsroom
 
 on:
   schedule:
-    - cron: "*/30 * * * *"
+    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: world-news-fa
+  cancel-in-progress: false
+
 jobs:
   publish-news:
     runs-on: ubuntu-latest
+    timeout-minutes: 8
 
     steps:
-      - name: Get project
+      - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: main
 
-      - name: Setup Python
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
-      - name: Install libraries
+      - name: Install dependencies
         run: |
-          pip install feedparser requests deep-translator
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
 
-      - name: Run news agency
+      - name: Run Smart Newsroom
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python main.py
 
-      - name: Save published news history
+      - name: Save news history
+        if: always()
         run: |
-          git config user.name "World News Bot"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add published.json
-          git diff --cached --quiet || git commit -m "Update published news history"
-          git push
+          if [ -f state.json ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add state.json
+            git diff --cached --quiet || git commit -m "Update news history"
+            git push
+          fi
