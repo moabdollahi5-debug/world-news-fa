@@ -4,28 +4,40 @@ BOT_TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
 CHAT_ID = os.environ["TELEGRAM_CHAT_ID"]
 TELEGRAM_URL = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
 
-# RSS feeds that are publicly available; a failed feed is skipped and logged.
+# Persian-language feeds from Iranian news organizations and news outlets.
+# Trust values are editorial weights, not endorsements.
 SOURCES = {
-    "BBC World": ("https://feeds.bbci.co.uk/news/world/rss.xml", 5),
-    "BBC Business": ("https://feeds.bbci.co.uk/news/business/rss.xml", 5),
-    "BBC Technology": ("https://feeds.bbci.co.uk/news/technology/rss.xml", 5),
-    "DW": ("https://rss.dw.com/rdf/rss-en-all", 5),
-    "Al Jazeera": ("https://www.aljazeera.com/xml/rss/all.xml", 4),
-    "UN News": ("https://news.un.org/feed/subscribe/en/news/all/rss.xml", 5),
-    "NPR World": ("https://feeds.npr.org/1004/rss.xml", 5),
-    "The Guardian World": ("https://www.theguardian.com/world/rss", 4),
-    "The Guardian Business": ("https://www.theguardian.com/business/rss", 4),
-    "The Guardian Technology": ("https://www.theguardian.com/technology/rss", 4),
-    "TechCrunch": ("https://techcrunch.com/feed/", 4),
-    "The Verge": ("https://www.theverge.com/rss/index.xml", 4),
-    "Ars Technica": ("https://feeds.arstechnica.com/arstechnica/index", 4),
-    "NASA": ("https://www.nasa.gov/news-release/feed/", 5),
-    "CNBC World": ("https://www.cnbc.com/id/100727362/device/rss/rss.html", 4),
+    "ایرنا": ("https://www.irna.ir/rss/tp/1018", 5),
+    "ایرنا - اقتصاد": ("https://www.irna.ir/rss/tp/20", 5),
+    "ایسنا": ("https://www.isna.ir/rss", 5),
+    "مهر": ("https://www.mehrnews.com/rss", 5),
+    "تسنیم": ("https://www.tasnimnews.com/fa/rss", 4),
+    "باشگاه خبرنگاران جوان": ("https://www.yjc.ir/fa/rss/allnews", 4),
+    "تابناک": ("https://www.tabnak.ir/fa/rss/allnews", 4),
+    "خبرآنلاین": ("https://www.khabaronline.ir/rss", 4),
+    "عصر ایران": ("https://www.asriran.com/fa/rss/allnews", 4),
+    "انتخاب": ("https://www.entekhab.ir/fa/rss/allnews", 4),
 }
 
 MAX_POSTS_PER_RUN = 3
-MIN_SCORE_TO_PUBLISH = 70
-URGENT_SCORE = 85
-MAX_AGE_HOURS = 36
+MIN_SCORE_TO_PUBLISH = 66
+MAX_AGE_HOURS = 24
 STATE_FILE = "state.json"
-REQUEST_TIMEOUT = 20
+REQUEST_TIMEOUT = 25
+MAX_ITEMS_PER_FEED = 50
+
+# A broad relevance filter to reduce international stories in general-purpose feeds.
+IRAN_RELEVANCE_TERMS = [
+    "ایران", "ایرانی", "تهران", "دولت", "مجلس", "رئیس جمهور", "رئیس‌جمهور",
+    "وزیر", "وزارت", "استاندار", "استانداری", "فرماندار", "شهرداری",
+    "سپاه", "ارتش", "نیروی انتظامی", "فراجا", "قوه قضاییه", "دادگستری",
+    "بانک مرکزی", "بورس تهران", "یارانه", "بنزین", "گازوئیل", "تومان", "ریال",
+    "خودرو", "مسکن", "معیشت", "کالابرگ", "کنکور", "دانشگاه", "مدارس",
+    "آموزش و پرورش", "تامین اجتماعی", "تأمین اجتماعی", "هلال احمر", "هواشناسی",
+    "آب و برق", "قطعی برق", "ناترازی انرژی", "نفت ایران", "گاز ایران",
+    "خوزستان", "اصفهان", "شیراز", "مشهد", "تبریز", "کرمان", "یزد", "قم",
+    "رشت", "اهواز", "کرج", "ارومیه", "زاهدان", "بندرعباس", "ساری", "قزوین",
+    "اردبیل", "همدان", "سنندج", "ایلام", "بوشهر", "گرگان", "زنجان",
+    "چهارمحال", "کهگیلویه", "سیستان", "بلوچستان", "مازندران", "گیلان",
+    "کردستان", "لرستان", "گلستان", "هرمزگان", "خراسان", "آذربایجان",
+]
